@@ -13,7 +13,7 @@ const exe = process.argv[2], wait = (ms) => new Promise((r) => setTimeout(r, ms)
 const desktop = (name) => { const f = path.join(out, name + '.png');
   if (win) execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('${f}')`]); };
 const args = exe ? [] : [process.cwd()]; if (!win) args.push('--no-sandbox');
-args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'); // these machines have no graphics card
+args.push('--enable-unsafe-swiftshader'); if (!win) args.push('--use-angle=swiftshader', '--ignore-gpu-blocklist'); // these machines have no graphics card
 const app = await _electron.launch({ executablePath: exe ? path.resolve(exe) : require('electron'), args, env: { ...process.env, TOOLBAR_KITTY_DATA: data } });
 const errors = [];
 try {

@@ -23,6 +23,9 @@ jobs:
           Start-Process -Wait dist/ToolbarKitty-Setup.exe -ArgumentList '/S', "/D=$env:RUNNER_TEMP\kitty"
           Get-Process 'Toolbar Kitty' -ErrorAction SilentlyContinue | Stop-Process -Force
           if (!(Test-Path "$env:RUNNER_TEMP\kitty\Toolbar Kitty.exe")) { throw 'The installer did not install the app' }
+      - name: Test the 3D cat through DirectX
+        shell: pwsh
+        run: node test/shader.mjs "$env:RUNNER_TEMP\kitty\Toolbar Kitty.exe"
       - name: Test the installed app
         shell: pwsh
         run: node test/smoke.mjs "$env:RUNNER_TEMP\kitty\Toolbar Kitty.exe"

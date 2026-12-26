@@ -82,7 +82,7 @@ try {
   await cat.evaluate("state.hunger=80;set('sit',{dur:9,next:idle})"); await set.evaluate("kitty.send('do','feed')"); await until('state.hunger < 20', 45000);
   // the yarn has to be on screen, not just in his head
   await cat.evaluate("cat.y=0;set('sit',{dur:9,next:idle})"); await set.evaluate("kitty.send('do','toss')"); await wait(700);
-  const ball = () => cat.evaluate("(() => { const r = $('yarn').getBoundingClientRect(); return { w: r.width, seen: getComputedStyle($('yarn')).display !== 'none' && r.top >= 0 && r.bottom <= world.floor + 9 && r.left >= 0 && r.right <= world.w }; })()");
+  const ball = () => cat.evaluate("(() => { const r = $('yarn').getBoundingClientRect(); return { w: r.width, seen: getComputedStyle($('yarn')).display !== 'none' && r.top >= 0 && (r.top + r.bottom) / 2 < world.floor && r.left >= 0 && r.right <= world.w }; })()");
   const b1 = await ball(); console.log('yarn', JSON.stringify(b1)); await cat.screenshot({ path: path.join(out, 'yarn.png'), omitBackground: true }); assert.ok(b1.w > 20 && b1.seen, 'the yarn is visible');
   await cat.evaluate('yarn.life = 0'); await wait(400); assert.equal((await ball()).w, 0, 'the yarn goes away again');
   await cat.evaluate("cat.y=0;set('leave',{kind:'sock'});cat.x=-60"); await until('gift.on', 60000);

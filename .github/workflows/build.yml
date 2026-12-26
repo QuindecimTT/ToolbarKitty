@@ -37,4 +37,10 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" dist/ToolbarKitty-Setup.exe dist/ToolbarKitty-Setup.exe.blockmap dist/latest.yml --title "Toolbar Kitty ${GITHUB_REF_NAME#v}" --notes "Download ToolbarKitty-Setup.exe below and run it."
+          FILES="dist/ToolbarKitty-Setup.exe dist/ToolbarKitty-Setup.exe.blockmap dist/latest.yml"
+          # A release made on github.com already exists by now, so add the files to it
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $FILES --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $FILES --title "Toolbar Kitty ${GITHUB_REF_NAME#v}" --notes "Download ToolbarKitty-Setup.exe below and run it."
+          fi

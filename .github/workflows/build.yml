@@ -1,0 +1,40 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Build the installer
+        run: npm run dist
+      - name: Install it the way a person would
+        shell: pwsh
+        run: |
+          Start-Process -Wait dist/ToolbarKitty-Setup.exe -ArgumentList '/S', "/D=$env:RUNNER_TEMP\kitty"
+          Get-Process 'Toolbar Kitty' -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (!(Test-Path "$env:RUNNER_TEMP\kitty\Toolbar Kitty.exe")) { throw 'The installer did not install the app' }
+      - name: Test the installed app
+        shell: pwsh
+        run: node test/smoke.mjs "$env:RUNNER_TEMP\kitty\Toolbar Kitty.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: test/out, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: dist/ToolbarKitty-Setup.exe }
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" dist/ToolbarKitty-Setup.exe dist/ToolbarKitty-Setup.exe.blockmap dist/latest.yml --title "Toolbar Kitty ${GITHUB_REF_NAME#v}" --notes "Download ToolbarKitty-Setup.exe below and run it."

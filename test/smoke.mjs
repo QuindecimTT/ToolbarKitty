@@ -1,0 +1,61 @@
+// Starts the real app, plays with the cat, clicks through every settings page and checks what happened.
+import { _electron } from 'playwright-core';
+import { createRequire } from 'node:module';
+import { mkdtempSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const require = createRequire(import.meta.url), win = process.platform === 'win32';
+const out = path.resolve('test/out'), data = mkdtempSync(path.join(tmpdir(), 'kitty-')); mkdirSync(out, { recursive: true });
+const exe = process.argv[2], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const desktop = (name) => { const f = path.join(out, name + '.png');
+  if (win) execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('${f}')`]); };
+const args = exe ? [] : [process.cwd()]; if (!win) args.push('--no-sandbox');
+const app = await _electron.launch({ executablePath: exe ? path.resolve(exe) : require('electron'), args, env: { ...process.env, TOOLBAR_KITTY_DATA: data } });
+const errors = [];
+try {
+  const find = async (n) => { for (let i = 0; i < 80; i++) { const w = app.windows().find((x) => x.url().includes(n)); if (w) return w; await wait(250); } throw new Error('No window: ' + n); };
+  const cat = await find('overlay.html'), set = await find('settings.html');
+  for (const w of [cat, set]) { w.on('pageerror', (e) => errors.push(String(e))); w.on('console', (m) => m.type() === 'error' && errors.push(m.text())); }
+  await set.waitForSelector('#nav button'); await wait(4000);
+
+  const until = async (js, ms) => { for (const end = Date.now() + ms; Date.now() < end; await wait(150)) if (await cat.evaluate(js)) return; throw new Error('Timed out: ' + js + ' while ' + await cat.evaluate('S.name')); };
+  const place = await app.evaluate(({ BrowserWindow, screen }) => { const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('overlay')); return { b: w.getBounds(), a: screen.getPrimaryDisplay().workArea, top: w.isAlwaysOnTop(), shown: w.isVisible() }; });
+  console.log('overlay', JSON.stringify(place)); assert.ok(place.shown && place.top);
+  assert.equal(place.b.y + 480, place.a.y + place.a.height, 'he stands on the top edge of the taskbar'); assert.equal(place.b.width, place.a.width);
+  assert.equal(await cat.evaluate('S.name === "sleep" && !night()'), false, 'he got up to say hi');
+  desktop('desktop');
+
+  for (const id of ['cat', 'home', 'play', 'needs', 'app']) { await set.evaluate((i) => { tab = i; draw(); }, id); await wait(250); await set.screenshot({ path: path.join(out, `settings-${id}.png`) }); assert.equal(await set.evaluate('document.documentElement.scrollWidth <= innerWidth'), true); }
+  const send = (p) => set.evaluate((q) => { for (const k in q) change(k, q[k]); }, p);
+  await send({ coat: 'custom', size: 1.5, side: 'left', name: 'Mochi', bedColor: '#5b4bd6', bedOffset: 40 }); await wait(900);
+  assert.deepEqual(await cat.evaluate('[cfg.coat, cfg.size, bedX() < world.w / 2, bowlX() > bedX(), cfg.name]'), ['custom', 1.5, true, true, 'Mochi']);
+  await cat.evaluate("goToBed()"); await wait(200); desktop('custom');
+  await send({ size: 9, coat: 'dragon', hotkey: 'Q' }); await wait(300); assert.deepEqual(await cat.evaluate('[cfg.size, cfg.coat, cfg.hotkey]'), [2, 'custom', 'Alt+Shift+K'], 'bad values are refused');
+  await send({ size: 1, side: 'right', bedOffset: 0 }); await wait(400);
+
+  // chase, pet and feed, driven through the same messages the app sends
+  const cursor = (x, y) => app.evaluate(({ BrowserWindow }, p) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).webContents.send('cursor', p), { x, y });
+  await cat.evaluate("cat.inBed=false;cat.y=0;cat.x=(minX()+maxX())/2;cat.dir=1;bored=0;set('sit',{dur:40,next:idle})"); const x = await cat.evaluate('cat.x'); const seen = new Set();
+  for (let i = 0; i < 60; i++) { await cursor(x + 200 + 70 * Math.sin(i), 440 + 10 * Math.cos(i)); await wait(50); seen.add(await cat.evaluate('S.name')); }
+  console.log('chase', [...seen]); assert.ok(seen.has('swat') && seen.has('stalk'));
+  await cat.evaluate("cat.dir=1;bored=now+99;set('sit',{dur:40,next:idle})"); const px = await cat.evaluate('cat.x'); seen.clear();
+  for (let i = 0; i < 50; i++) { await cursor(px + (i % 6) * 5, 418 + (i % 3) * 4); await wait(50); seen.add(await cat.evaluate('S.name')); }
+  console.log('pet', [...seen]); assert.ok(seen.has('pet'));
+  await cat.evaluate("state.hunger=80;set('sit',{dur:9,next:idle})"); await set.evaluate("kitty.send('do','feed')"); await until('state.hunger < 20', 45000);
+  await cat.evaluate("cat.y=0;set('leave',{kind:'sock'});cat.x=-60"); await until('gift.on', 60000);
+
+  // every setting at once, then 30 simulated minutes on each side
+  for (const side of ['left', 'right']) { await send({ side, activity: 3, playful: 2.5, sleepy: 4, hungerRate: 4, autoFeed: true, roam: .4 }); await wait(300);
+    const r = await cat.evaluate(() => { const c = {}; let bad = 0; world.hidden = true; for (let i = 0; i < 54000; i++) { now += 1 / 30; if (i % 500 < 60) moved(Math.random() * world.w, 300 + Math.random() * 180); else mouse.speed *= .8; think(1 / 30, sense()); render(1 / 30, sense()); c[S.name] = 1; if (!isFinite(cat.x) || cat.x < -250 || cat.x > world.w + 250) bad++; } world.hidden = false; run(); return { bad, did: Object.keys(c) }; });
+    console.log(side, JSON.stringify(r)); assert.equal(r.bad, 0); assert.ok(r.did.length > 8); }
+
+  await send({ bedtime: true, bedFrom: '00:00', bedTo: '23:59' }); await cat.evaluate("awakeUntil=0;state.hunger=0;state.energy=60;goToBed()"); await until("S.name==='sleep'", 60000);
+  await set.evaluate("kitty.send('do','hide')"); await wait(400);
+  const vis = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).isVisible()); assert.equal(await vis(), false);
+  if (win) { const f = await app.evaluate(({ screen }, dir) => { const m = process.mainModule.require(dir); return { on: m.supported(), full: m.fullscreenOn(screen.getPrimaryDisplay(), screen) }; }, './fullscreen'); console.log('fullscreen', JSON.stringify(f)); assert.ok(f.on); assert.equal(f.full, false); }
+  await set.evaluate("tab='app';draw()"); await set.click('#check'); await wait(exe ? 8000 : 600); console.log('update:', await set.textContent('#up p')); await set.screenshot({ path: path.join(out, 'update.png') });
+  await set.evaluate("kitty.send('reset')"); await wait(700); const saved = JSON.parse(readFileSync(path.join(data, 'settings.json'), 'utf8')); assert.equal(saved.name, 'Mochi'); assert.equal(saved.coat, 'ginger');
+  assert.deepEqual(errors, []); console.log('ALL GOOD');
+} finally { await app.close().catch(() => {}); }

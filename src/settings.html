@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>Toolbar Kitty settings</title><link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:210px 1fr;background:#7cc8f2;color:#12314a;font:500 16px/1.4 "Baloo 2","Segoe UI",sans-serif;user-select:none}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #12314a;outline-offset:2px}
+aside{display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(#0000 calc(100% - 70px),#3f9656 0)}
+#who{margin:16px 18px 0;font-size:26px;line-height:1.1;font-weight:800;overflow-wrap:anywhere}
+#mood{margin:0 18px 12px}
+nav{display:grid;gap:2px;padding:0 10px}
+nav button{text-align:left;border:0;border-radius:10px;background:none;padding:7px 10px;font-weight:700;cursor:pointer}
+nav button:hover{background:#ffffff55}
+nav button[aria-current=true]{background:#fff}
+#pet{margin-top:auto;display:block;width:210px;height:170px;flex:none}
+main{background:#fff;overflow-y:auto;padding:18px 26px 26px}
+h1{font-size:28px;line-height:1.15;margin:0 0 10px;font-weight:800}
+.item{display:grid;grid-template-columns:1fr minmax(0,250px);gap:4px 20px;align-items:center;min-height:50px;padding:6px 0;border-bottom:1px solid #dcebf5}
+.item>:last-child{justify-self:end}
+label small{display:block;color:#466276;font-size:13.5px;line-height:1.3}
+input[type=text],input[type=time],select{height:36px;border:2px solid #9fc6de;border-radius:10px;background:#fff;padding:0 10px;width:100%;max-width:250px}
+.slide{display:grid;grid-template-columns:1fr 54px;gap:10px;align-items:center;width:100%}
+.slide output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:#e4403b;width:100%}
+input[type=color]{width:60px;height:34px;border:2px solid #9fc6de;border-radius:10px;padding:2px;background:#fff;cursor:pointer}
+input[type=checkbox]{appearance:none;width:50px;height:28px;margin:0;border-radius:14px;background:#a9bccb;cursor:pointer;position:relative;transition:background .15s}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:translate .15s}
+input[type=checkbox]:checked{background:#e4403b}input[type=checkbox]:checked::after{translate:22px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn,.seg button{min-height:36px;border:0;border-radius:10px;background:#d8eefb;font-weight:700;padding:3px 14px;cursor:pointer}
+.btn:hover,.seg button:hover{background:#b9e0f7}.seg button[aria-pressed=true]{background:#12314a;color:#fff}
+.btn.main{background:#e4403b;color:#fff}.btn.main:hover{background:#c9302c}.btn:disabled{opacity:.55;cursor:default}
+.coats{grid-template-columns:1fr}.coats>:last-child{justify-self:stretch}
+.coatrow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.coatrow button{border:2.5px solid transparent;border-radius:14px;background:#d8eefb;padding:4px 2px;font-size:14px;font-weight:700;cursor:pointer}
+.coatrow button[aria-pressed=true]{border-color:#12314a;background:#fff}.coatrow canvas{display:block;margin:auto;width:76px;height:70px}
+.need{display:grid;grid-template-columns:70px 1fr;gap:6px 12px;align-items:center;margin:0 0 12px}
+.need b{height:12px;border-radius:6px;background:#dcebf5;overflow:hidden}.need i{display:block;height:100%;background:#e4403b}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.up{background:#d8eefb;border-radius:14px;padding:12px 16px;margin-top:18px}.up p{margin:0 0 8px}.up .row{margin:0}.up .btn:not(.main){background:#fff}
+#note{position:fixed;right:20px;bottom:16px;max-width:360px;background:#12314a;color:#fff;border-radius:12px;padding:10px 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style></head><body>
+<aside><p id="who"></p><p id="mood"></p><nav id="nav" aria-label="Settings sections"></nav><canvas id="pet" aria-hidden="true"></canvas></aside>
+<main id="main"></main><div id="note" role="status" hidden></div>
+<script src="schema.js"></script><script src="cat.js"></script><script src="settings.js"></script>
+</body></html>

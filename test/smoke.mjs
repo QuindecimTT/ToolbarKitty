@@ -45,12 +45,15 @@ try {
   await app.evaluate(({ screen }) => { globalThis.realPoint = screen.getCursorScreenPoint; }); const point = (x, y) => app.evaluate(({ screen }, p) => { const a = screen.getPrimaryDisplay().workArea; screen.getCursorScreenPoint = () => ({ x: a.x + p.x, y: a.y + a.height - 480 + p.y }); }, { x: Math.round(x), y: Math.round(y) });
   const fire = (type, x, y, buttons) => cat.evaluate(([t, cx, cy, b]) => document.body.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: cx, clientY: cy, button: 0, buttons: b })), [type, x, y, buttons]);
   const small = await bounds(); let dragging;
+  await cat.evaluate(() => { globalThis.mouseLog = []; const t0 = performance.now(), put = (x) => mouseLog.length < 120 && mouseLog.push(Math.round(performance.now() - t0) + ' ' + x); let was = '';
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'resize']) addEventListener(t, (e) => put(`${t} ${e.buttons ?? ''} ${Math.round(e.clientX)},${Math.round(e.clientY)} ${S.name}`), true);
+    setInterval(() => { const n = `${S.name} hold=${holding} on=${sense().on} at ${Math.round(mouse.x)},${Math.round(mouse.y)} cat ${Math.round(cat.x)},${Math.round(cat.y)}`; if (n !== was) put((was = n)); }, 100); });
   if (win) { // the real Windows mouse: hover, press, carry upwards, hold still, let go
     const X = Math.round(place.a.x + grabAt[0]), Y = Math.round(place.a.y + place.a.height - 480 + grabAt[1]);
     dragging = promisify(execFile)('powershell', ['-NoProfile', '-Command', `Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.IntPtr e);'
       [void][W.M]::SetCursorPos(${X},${Y}); Start-Sleep -Milliseconds 700; [W.M]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 200
       1..16 | % { [void][W.M]::SetCursorPos(${X} + 8*$_, ${Y} - 28*$_); [W.M]::mouse_event(1,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 4000; [W.M]::mouse_event(4,0,0,0,[IntPtr]::Zero)`]);
-    await until("S.name==='held' && cat.y < -350", 30000); await wait(500);
+    try { await until("S.name==='held' && cat.y < -350", 12000); } catch (e) { console.log('mouse log', await cat.evaluate("mouseLog.join(' | ')")); throw e; } await wait(500);
   } else {
     await point(...grabAt); await wait(100); await fire('pointerdown', ...grabAt, 1); await fire('pointermove', grabAt[0] + 12, grabAt[1] - 8, 1);
     for (let i = 0; i < 16; i++) { await point(grabAt[0] + 10 * i, 380 - 32 * i); await wait(40); } await wait(400);

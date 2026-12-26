@@ -2,7 +2,8 @@
 import { _electron } from 'playwright-core';
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -43,10 +44,19 @@ try {
   const grabAt = await cat.evaluate("(() => { bored = now + 999; const h = headPos(); return [h.x, h.y]; })()");
   await app.evaluate(({ screen }) => { globalThis.realPoint = screen.getCursorScreenPoint; }); const point = (x, y) => app.evaluate(({ screen }, p) => { const a = screen.getPrimaryDisplay().workArea; screen.getCursorScreenPoint = () => ({ x: a.x + p.x, y: a.y + a.height - 480 + p.y }); }, { x: Math.round(x), y: Math.round(y) });
   const fire = (type, x, y, buttons) => cat.evaluate(([t, cx, cy, b]) => document.body.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: cx, clientY: cy, button: 0, buttons: b })), [type, x, y, buttons]);
-  const small = await bounds(); await point(...grabAt); await wait(100); await fire('pointerdown', ...grabAt, 1); await fire('pointermove', grabAt[0] + 12, grabAt[1] - 8, 1);
-  for (let i = 0; i < 16; i++) { await point(grabAt[0] + 10 * i, 380 - 32 * i); await wait(40); } await wait(400);
-  const up = await cat.evaluate('({ n: S.name, y: cat.y })'), big = await bounds(); console.log('held', JSON.stringify(up), big.height); assert.equal(up.n, 'held'); assert.ok(up.y < -350, 'above the old strip'); assert.ok(big.height > small.height);
-  await cat.screenshot({ path: path.join(out, 'held.png'), omitBackground: true }); await fire('pointerup', 0, 0, 0); await wait(160); await cat.screenshot({ path: path.join(out, 'fall.png'), omitBackground: true });
+  const small = await bounds(); let dragging;
+  if (win) { // the real Windows mouse: hover, press, carry upwards, hold still, let go
+    const X = Math.round(place.a.x + grabAt[0]), Y = Math.round(place.a.y + place.a.height - 480 + grabAt[1]);
+    dragging = promisify(execFile)('powershell', ['-NoProfile', '-Command', `Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.IntPtr e);'
+      [void][W.M]::SetCursorPos(${X},${Y}); Start-Sleep -Milliseconds 700; [W.M]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 200
+      1..16 | % { [void][W.M]::SetCursorPos(${X} + 8*$_, ${Y} - 28*$_); [W.M]::mouse_event(1,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 4000; [W.M]::mouse_event(4,0,0,0,[IntPtr]::Zero)`]);
+    await until("S.name==='held' && cat.y < -350", 30000); await wait(500);
+  } else {
+    await point(...grabAt); await wait(100); await fire('pointerdown', ...grabAt, 1); await fire('pointermove', grabAt[0] + 12, grabAt[1] - 8, 1);
+    for (let i = 0; i < 16; i++) { await point(grabAt[0] + 10 * i, 380 - 32 * i); await wait(40); } await wait(400);
+  }
+  const up = await cat.evaluate('({ n: S.name, y: cat.y })'), big = await bounds(); console.log('held', JSON.stringify(up), big.height); assert.equal(up.n, 'held'); assert.ok(up.y < -350, 'above the old strip'); assert.ok(big.height > small.height); desktop('held-desktop');
+  await cat.screenshot({ path: path.join(out, 'held.png'), omitBackground: true }); if (win) await dragging; else await fire('pointerup', 0, 0, 0); await wait(160); await cat.screenshot({ path: path.join(out, 'fall.png'), omitBackground: true });
   await until("S.name==='land'||S.name==='sit'", 5000); await wait(500); assert.equal(await cat.evaluate('cat.y'), 0, 'he lands on the taskbar'); assert.deepEqual(await bounds(), small, 'the window shrinks back');
   await cat.evaluate("cat.y=-300;cat.x=bedX()+10;set('fall',{vx:0,vy:0})"); await until("S.name==='sleep'&&cat.inBed", 8000);
   await app.evaluate(({ screen }) => { screen.getCursorScreenPoint = globalThis.realPoint; });

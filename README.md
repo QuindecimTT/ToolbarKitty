@@ -1,6 +1,6 @@
 # Toolbar Kitty
 
-A little cat who lives on top of your Windows taskbar. He has a bed at the end of it, and he walks out to watch your cursor, swat at it, nap, eat and be petted.
+A little 3D cat who lives on top of your Windows taskbar. He has a bed at the end of it, and he walks out to watch your cursor, swat at it, nap, eat and be petted.
 
 ![Settings window](docs/settings.png)
 
@@ -14,6 +14,7 @@ The installer isn't code-signed, so Windows SmartScreen may warn about an unknow
 ## Living with him
 
 - **Pet him:** move the cursor slowly back and forth over him.
+- **Pick him up:** hold the left mouse button on him and drag. Let go and he lands on his feet, or drop him in his bed for a nap.
 - **Play:** wiggle the cursor near him, or toss him some yarn.
 - **Feed him:** click his bowl when he starts meowing.
 - **Quick menu:** right-click him or his bowl.
@@ -41,7 +42,8 @@ npm run dist     # build dist/ToolbarKitty-Setup.exe (on Windows)
 | --- | --- |
 | `src/main.js` | Windows, tray, taskbar position, cursor, settings file |
 | `src/overlay.js` | The cat's behavior |
-| `src/cat.js` | Drawing the cat, poses and coats |
+| `src/cat.js` | Poses, coats and the flat drawing style |
+| `src/cat3d.js` | The 3D cat, drawn by a WebGL shader |
 | `src/schema.js` | Every setting, with its limits and default |
 | `src/settings.js` | The settings window |
 | `src/updates.js` | Update check |

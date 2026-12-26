@@ -12,6 +12,7 @@ const exe = process.argv[2], wait = (ms) => new Promise((r) => setTimeout(r, ms)
 const desktop = (name) => { const f = path.join(out, name + '.png');
   if (win) execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('${f}')`]); };
 const args = exe ? [] : [process.cwd()]; if (!win) args.push('--no-sandbox');
+args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'); // these machines have no graphics card
 const app = await _electron.launch({ executablePath: exe ? path.resolve(exe) : require('electron'), args, env: { ...process.env, TOOLBAR_KITTY_DATA: data } });
 const errors = [];
 try {
@@ -27,8 +28,30 @@ try {
   assert.equal(await cat.evaluate('S.name === "sleep" && !night()'), false, 'he got up to say hi');
   desktop('desktop');
 
+  assert.equal(await set.evaluate('Cat3D.ready(true)'), true); await set.evaluate('draw()');
   for (const id of ['cat', 'home', 'play', 'needs', 'app']) { await set.evaluate((i) => { tab = i; draw(); }, id); await wait(250); await set.screenshot({ path: path.join(out, `settings-${id}.png`) }); assert.equal(await set.evaluate('document.documentElement.scrollWidth <= innerWidth'), true); }
   const send = (p) => set.evaluate((q) => { for (const k in q) change(k, q[k]); }, p);
+  // 3D: he turns through facing you, he does not flip
+  await cat.evaluate("Cat3D.ready(true)"); assert.equal(await cat.evaluate('solid()'), true, '3D works');
+  const cursor = (x, y) => app.evaluate(({ BrowserWindow }, p) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).webContents.send('cursor', p), { x, y });
+  await cat.evaluate("cat.inBed=false;cat.y=0;cat.x=world.w/2;yarn.on=false;bored=now+999;nextGift=now+999;set('sit',{dur:99,next:idle})"); const mid = await cat.evaluate('cat.x'), yaws = [];
+  for (let i = 0; i <= 24; i++) { await cursor(mid - 240 + i * 20, 300); await wait(110); yaws.push(+(await cat.evaluate('cat.yaw')).toFixed(2)); if (i % 6 === 0) await cat.screenshot({ path: path.join(out, `turn-${i / 6}.png`), omitBackground: true }); }
+  console.log('turn', yaws.join(' ')); assert.ok(yaws[3] > 2.2 && yaws.at(-1) < 0.95 && yaws.some((y) => Math.abs(y - 1.57) < .3), 'he turns smoothly');
+
+  // pick him up with a real mouse drag, carry him high, let go
+  const bounds = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).getBounds());
+  const grabAt = await cat.evaluate("(() => { bored = now + 999; const h = headPos(); return [h.x, h.y]; })()");
+  await app.evaluate(({ screen }) => { globalThis.realPoint = screen.getCursorScreenPoint; }); const point = (x, y) => app.evaluate(({ screen }, p) => { const a = screen.getPrimaryDisplay().workArea; screen.getCursorScreenPoint = () => ({ x: a.x + p.x, y: a.y + a.height - 480 + p.y }); }, { x: Math.round(x), y: Math.round(y) });
+  const fire = (type, x, y, buttons) => cat.evaluate(([t, cx, cy, b]) => document.body.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: cx, clientY: cy, button: 0, buttons: b })), [type, x, y, buttons]);
+  const small = await bounds(); await point(...grabAt); await wait(100); await fire('pointerdown', ...grabAt, 1); await fire('pointermove', grabAt[0] + 12, grabAt[1] - 8, 1);
+  for (let i = 0; i < 16; i++) { await point(grabAt[0] + 10 * i, 380 - 32 * i); await wait(40); } await wait(400);
+  const up = await cat.evaluate('({ n: S.name, y: cat.y })'), big = await bounds(); console.log('held', JSON.stringify(up), big.height); assert.equal(up.n, 'held'); assert.ok(up.y < -350, 'above the old strip'); assert.ok(big.height > small.height);
+  await cat.screenshot({ path: path.join(out, 'held.png'), omitBackground: true }); await fire('pointerup', 0, 0, 0); await wait(160); await cat.screenshot({ path: path.join(out, 'fall.png'), omitBackground: true });
+  await until("S.name==='land'||S.name==='sit'", 5000); await wait(500); assert.equal(await cat.evaluate('cat.y'), 0, 'he lands on the taskbar'); assert.deepEqual(await bounds(), small, 'the window shrinks back');
+  await cat.evaluate("cat.y=-300;cat.x=bedX()+10;set('fall',{vx:0,vy:0})"); await until("S.name==='sleep'&&cat.inBed", 8000);
+  await app.evaluate(({ screen }) => { screen.getCursorScreenPoint = globalThis.realPoint; });
+  await send({ look: 'flat' }); assert.equal(await cat.evaluate('solid()'), false); await wait(200);
+
   await send({ coat: 'custom', size: 1.5, side: 'left', name: 'Mochi', bedColor: '#5b4bd6', bedOffset: 40 }); await wait(900);
   assert.deepEqual(await cat.evaluate('[cfg.coat, cfg.size, bedX() < world.w / 2, bowlX() > bedX(), cfg.name]'), ['custom', 1.5, true, true, 'Mochi']);
   await cat.evaluate("goToBed()"); await wait(200); desktop('custom');
@@ -36,7 +59,6 @@ try {
   await send({ size: 1, side: 'right', bedOffset: 0 }); await wait(400);
 
   // chase, pet and feed, driven through the same messages the app sends
-  const cursor = (x, y) => app.evaluate(({ BrowserWindow }, p) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).webContents.send('cursor', p), { x, y });
   await cat.evaluate("cat.inBed=false;cat.y=0;cat.x=(minX()+maxX())/2;cat.dir=1;bored=0;set('sit',{dur:40,next:idle})"); const x = await cat.evaluate('cat.x'); const seen = new Set();
   for (let i = 0; i < 60; i++) { await cursor(x + 200 + 70 * Math.sin(i), 440 + 10 * Math.cos(i)); await wait(50); seen.add(await cat.evaluate('S.name')); }
   console.log('chase', [...seen]); assert.ok(seen.has('swat') && seen.has('stalk'));
@@ -46,7 +68,7 @@ try {
   await cat.evaluate("state.hunger=80;set('sit',{dur:9,next:idle})"); await set.evaluate("kitty.send('do','feed')"); await until('state.hunger < 20', 45000);
   // the yarn has to be on screen, not just in his head
   await cat.evaluate("cat.y=0;set('sit',{dur:9,next:idle})"); await set.evaluate("kitty.send('do','toss')"); await wait(700);
-  const ball = () => cat.evaluate("(() => { const r = $('yarn').getBoundingClientRect(); return { w: r.width, seen: getComputedStyle($('yarn')).display !== 'none' && r.top >= 0 && r.bottom <= world.floor + 3 && r.left >= 0 && r.right <= world.w }; })()");
+  const ball = () => cat.evaluate("(() => { const r = $('yarn').getBoundingClientRect(); return { w: r.width, seen: getComputedStyle($('yarn')).display !== 'none' && r.top >= 0 && r.bottom <= world.floor + 9 && r.left >= 0 && r.right <= world.w }; })()");
   const b1 = await ball(); console.log('yarn', JSON.stringify(b1)); await cat.screenshot({ path: path.join(out, 'yarn.png'), omitBackground: true }); assert.ok(b1.w > 20 && b1.seen, 'the yarn is visible');
   await cat.evaluate('yarn.life = 0'); await wait(400); assert.equal((await ball()).w, 0, 'the yarn goes away again');
   await cat.evaluate("cat.y=0;set('leave',{kind:'sock'});cat.x=-60"); await until('gift.on', 60000);

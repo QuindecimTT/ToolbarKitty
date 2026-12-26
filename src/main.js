@@ -6,7 +6,7 @@ const updates = require('./updates');
 
 const REPO = 'https://github.com/QuindecimTT/ToolbarKitty';
 const STRIP = 480, BELOW = 48; // window height above the taskbar's top edge, and overlap with it
-let overlay, settingsWin, tray, hiddenByUser = false, hiddenByGame = false, quitting = false, stats = null, last = null, firstRun = false;
+let overlay, settingsWin, tray, hiddenByUser = false, hiddenByGame = false, quitting = false, stats = null, last = null, holding = false, firstRun = false;
 
 if (process.env.TOOLBAR_KITTY_DATA) app.setPath('userData', process.env.TOOLBAR_KITTY_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -37,7 +37,7 @@ function lockDown(w) { w.webContents.setWindowOpenHandler(() => ({ action: 'deny
 function display() { const all = screen.getAllDisplays(); return all.find((d) => String(d.id) === settings.monitor) || screen.getPrimaryDisplay(); }
 function fit() {
   if (!overlay || overlay.isDestroyed()) return;
-  const a = display().workArea, b = { x: a.x, y: a.y + a.height - STRIP, width: a.width, height: STRIP + BELOW }, now = overlay.getBounds();
+  const a = display().workArea, top = holding ? a.y : a.y + a.height - STRIP, b = { x: a.x, y: top, width: a.width, height: a.y + a.height + BELOW - top }, now = overlay.getBounds();
   if (['x', 'y', 'width', 'height'].some((k) => now[k] !== b[k])) overlay.setBounds(b);
   overlay.setAlwaysOnTop(true, 'screen-saver');
   send(overlay, 'place', { w: a.width, floor: STRIP - settings.lift });
@@ -58,9 +58,9 @@ function toggle() { hiddenByUser = !hiddenByUser; showOrHide(); buildTray(); }
 function trackCursor() { // tell him where the cursor is; slower when it is far away
   let wait = 100;
   if (overlay && !overlay.isDestroyed() && overlay.isVisible()) {
-    const p = screen.getCursorScreenPoint(), b = overlay.getBounds(), x = p.x - b.x, y = p.y - b.y;
+    const p = screen.getCursorScreenPoint(), a = display().workArea, x = p.x - a.x, y = p.y - (a.y + a.height - STRIP);
     if (!last || last.x !== x || last.y !== y) { last = { x, y }; send(overlay, 'cursor', last); }
-    if (y > -250) wait = 25;
+    wait = holding ? 8 : y > -250 ? 25 : 100;
   } else wait = 400;
   setTimeout(trackCursor, wait);
 }
@@ -92,6 +92,8 @@ ipcMain.on('set', (_e, patch) => apply(patch));
 ipcMain.on('reset', () => { const { name } = settings; apply({ ...defaults(), name }); });
 ipcMain.on('do', (_e, a) => { if (a === 'hide') { if (!hiddenByUser) toggle(); } else if (a === 'settings') openSettings(); else if (['feed', 'toss', 'nap', 'refresh'].includes(a)) send(overlay, 'do', a); });
 ipcMain.on('capture', (e, on) => { if (overlay && e.sender === overlay.webContents) overlay.setIgnoreMouseEvents(!(on && !settings.ghost)); });
+// while he is being carried, the window covers the whole monitor so he can go anywhere on it
+ipcMain.on('hold', (e, on) => { if (overlay && e.sender === overlay.webContents && holding !== !!on) { holding = !!on; fit(); } });
 ipcMain.on('ready', (e) => { if (overlay && e.sender === overlay.webContents) { last = null; fit(); showOrHide(); send(overlay, 'awake', overlay.isVisible()); } });
 ipcMain.on('stats', (_e, s) => { stats = s; send(settingsWin, 'stats', s); });
 ipcMain.on('update', (_e, a) => { if (a === 'check') updates.check(); if (a === 'download') updates.download(); if (a === 'install') { quitting = true; flush(); updates.install(); } });

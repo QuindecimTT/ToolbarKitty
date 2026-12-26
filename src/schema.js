@@ -9,6 +9,7 @@
       { key: 'customPale', type: 'color', label: 'Belly and paws', def: '#fbeeff', when: { coat: 'custom' } },
       { key: 'customEye', type: 'color', label: 'Eyes', def: '#7de0c0', when: { coat: 'custom' } },
       { key: 'customStripes', type: 'bool', label: 'Stripes', def: true, when: { coat: 'custom' } },
+      { key: 'look', type: 'choice', label: 'Drawing style', hint: '3D needs a graphics card. Flat is lighter and uses the original drawing.', def: '3d', options: ['3d', 'flat'], names: ['3D', 'Flat'] },
       { key: 'size', type: 'range', label: 'Size', def: 1, min: .5, max: 2, step: .05, unit: '%' },
       { key: 'opacity', type: 'range', label: 'Opacity', def: 1, min: .3, max: 1, step: .05, unit: '%' } ] },
     { id: 'home', label: 'His home', items: [
@@ -22,6 +23,7 @@
     { id: 'play', label: 'Play', items: [
       { key: 'watch', type: 'bool', label: 'Watch the cursor', def: true },
       { key: 'chase', type: 'bool', label: 'Chase and swat the cursor', def: true },
+      { key: 'grab', type: 'bool', label: 'Can be picked up', def: true },
       { key: 'playful', type: 'range', label: 'Playfulness', hint: 'Higher means he reacts to smaller movements and plays longer.', def: 1, min: .3, max: 2.5, step: .1, unit: '%' },
       { key: 'activity', type: 'range', label: 'Restlessness', hint: 'Lower means longer sits and loafs.', def: 1, min: .3, max: 3, step: .1, unit: '%' },
       { key: 'speed', type: 'range', label: 'Walking speed', def: 1, min: .4, max: 2, step: .1, unit: '%' },

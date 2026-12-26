@@ -3,7 +3,7 @@ let s, stats = null, update = { state: 'idle' }, version = '', monitors = [], ta
 const el = (tag, props = {}, ...kids) => { const { data, aria, ...p } = props, e = Object.assign(document.createElement(tag), p); Object.assign(e.dataset, data); for (const k in aria) e.setAttribute('aria-' + k, aria[k]); e.append(...kids); return e; };
 const change = (key, value) => { s = { ...s, [key]: value }; kitty.send('set', { [key]: value }); refresh(); };
 const shown = (i) => !i.when || Object.entries(i.when).every(([k, v]) => s[k] === v);
-const MOODS = { sleep: 'is fast asleep', eat: 'is having dinner', beg: 'would like food, please', pet: 'is being petted', swat: 'is fighting your cursor', stalk: 'is hunting your cursor', yarn: 'is playing with yarn', groom: 'is washing his face', loaf: 'is a loaf', walk: 'is on patrol', leave: 'went to find you something', fetch: 'went to find you something', stretch: 'is having a stretch' };
+const MOODS = { sleep: 'is fast asleep', eat: 'is having dinner', beg: 'would like food, please', held: 'is in the air', fall: 'is in the air', land: 'landed on his feet', pet: 'is being petted', swat: 'is fighting your cursor', stalk: 'is hunting your cursor', yarn: 'is playing with yarn', groom: 'is washing his face', loaf: 'is a loaf', walk: 'is on patrol', leave: 'went to find you something', fetch: 'went to find you something', stretch: 'is having a stretch' };
 const amount = (i, v) => (i.unit === '%' ? Math.round(v * 100) + '%' : v + ' ' + i.unit);
 let fields = [];
 
@@ -17,7 +17,7 @@ function control(i) {
   if (i.type === 'monitor') { input = el('select', { id, onchange: () => change(i.key, input.value) }, el('option', { value: 'primary', textContent: 'Primary monitor' }), ...monitors.map((m) => el('option', { value: m.id, textContent: m.name }))); sync = () => { input.value = s[i.key]; if (!input.value) input.value = 'primary'; }; }
   if (i.type === 'choice') { input = el('div', { className: 'seg' }, ...i.options.map((o, n) => el('button', { type: 'button', textContent: i.names[n], data: { o }, onclick: () => change(i.key, o) }))); sync = () => { for (const b of input.children) b.setAttribute('aria-pressed', b.dataset.o === s[i.key]); }; }
   if (i.type === 'coat') { input = el('div', { className: 'coatrow' }, ...i.options.map((o) => el('button', { type: 'button', data: { o }, onclick: () => change(i.key, o) }, el('canvas', { width: 152, height: 140 }), COATS[o].label)));
-    sync = () => { for (const b of input.children) { b.setAttribute('aria-pressed', b.dataset.o === s[i.key]); const c = b.firstChild.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 152, 140); c.setTransform(1.8, 0, 0, 1.8, 33, 166); face(c, b.dataset.o); } }; }
+    sync = () => { for (const b of input.children) { b.setAttribute('aria-pressed', b.dataset.o === s[i.key]); const key = [s.look, b.dataset.o === 'custom' && [s.customFur, s.customShade, s.customPale, s.customEye, s.customStripes]].join(); if (b.dataset.key === key) continue; b.dataset.key = key; const c = b.firstChild.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 152, 140); c.setTransform(1.8, 0, 0, 1.8, 33, 166); face(c, b.dataset.o); } }; }
   if (i.type === 'hotkey') { const b = el('button', { type: 'button', id, className: 'btn' }), x = el('button', { type: 'button', className: 'btn', textContent: 'Clear', onclick: () => change(i.key, '') }); let rec = false;
     b.onclick = () => { rec = true; b.textContent = 'Press the keys...'; }; b.onblur = () => { rec = false; sync(); };
     b.onkeydown = (e) => { if (!rec || e.key === 'Tab') return; e.preventDefault(); if (e.key === 'Escape') { rec = false; return sync(); }
@@ -58,12 +58,14 @@ let noteOff; function note(t) { $('note').textContent = t; $('note').hidden = fa
 let look = { x: 0, y: 0 }, at = { x: 0, y: 0 }, blink = 0;
 addEventListener('mousemove', (e) => { const r = $('pet').getBoundingClientRect(); look = { x: Math.max(-1, Math.min(1, (e.clientX - r.left - 105) / 160)), y: Math.max(-1, Math.min(1, (e.clientY - r.top - 60) / 160)) }; });
 const mood = (o) => ({ eye: 1, happy: 0, mouth: 0, lx: 0, ly: 0, pupil: 4.4, earFlick: 0, blush: .6, ...o });
-function face(c, coat) { c.save(); c.translate(12, 0); drawCat(c, { ...POSES.sit, hy: -52 }, mood(), coat); c.restore(); }
+const solid = () => s.look === '3d' && Cat3D.ready();
+function face(c, coat) { c.save(); c.translate(12, 0); const p = { ...POSES.sit, hy: -52 }; if (solid()) { c.translate(4, 6); Cat3D.draw(c, { ...p, hy: -61 }, mood(), coat, { yaw: 1.1, headYaw: 1.35, pitch: 0, roll: 0, eyeX: 0, eyeY: 0 }); } else drawCat(c, p, mood(), coat); c.restore(); }
 function pet(t) {
   requestAnimationFrame(pet); if (!s || document.hidden) return; const cv = $('pet'), d = devicePixelRatio || 1; if (cv.width !== Math.round(210 * d)) { cv.width = Math.round(210 * d); cv.height = Math.round(170 * d); }
   at.x += (look.x - at.x) * .15; at.y += (look.y - at.y) * .15; if (t > blink + 140) blink = t + 2000 + Math.random() * 4000;
   const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, 210, 170); c.translate(105, 142); c.scale(1.4, 1.4);
-  const p = { ...POSES.sit }; p.t3x += Math.sin(t / 450) * 4; p.hy += Math.sin(t / 500) * .5; drawCat(c, p, mood({ lx: at.x, ly: at.y, eye: t > blink && t < blink + 140 ? .02 : 1 }), s.coat);
+  const p = { ...POSES.sit }; p.t3x += Math.sin(t / 450) * 4; p.hy += Math.sin(t / 500) * .5; const f = mood({ lx: at.x, ly: at.y, eye: t > blink && t < blink + 140 ? .02 : 1 });
+  if (solid()) Cat3D.draw(c, p, f, s.coat, { yaw: 1.57 - at.x * .75, headYaw: 1.57 - at.x * 1.15, pitch: -at.y * .4, roll: 0, eyeX: at.x * .3, eyeY: at.y * .4 }); else drawCat(c, p, f, s.coat);
 }
 kitty.on('settings', (n) => { s = n; refresh(); });
 kitty.on('stats', (n) => { stats = n; drawStats(); });

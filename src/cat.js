@@ -26,6 +26,11 @@ const POSES = {
     t1x: -20, t1y: 10, t2x: -32, t2y: 14, t3x: -36, t3y: -2 }),
   rear: pose({ rx: -10, ry: -20, rr: 19, cx: 3, cy: -46, cr: 15, hx: 9, hy: -73, rnx: 0, rfx: -7, fnx: 22, fny: -40, ffx: 18, ffy: -34, hau: 1,
     t1x: -20, t1y: 12, t2x: -34, t2y: 16, t3x: -44, t3y: 4 }),
+  // hanging from the scruff of his neck, then falling and landing on his feet
+  held: pose({ rx: -5, ry: -13, rr: 17, cx: 1, cy: -43, cr: 14, hx: 10, hy: -65, rnx: 9, rny: 9, rfx: 5, rfy: 7, fnx: 17, fny: -21, ffx: 14, ffy: -17, hau: .5,
+    t1x: -12, t1y: 8, t2x: -16, t2y: 20, t3x: -8, t3y: 27 }),
+  fall: pose({ rx: -21, ry: -31, cx: 16, cy: -31, hx: 31, hy: -52, rnx: -30, rny: 2, rfx: -24, rfy: 4, fnx: 30, fny: 2, ffx: 24, ffy: 4, t1x: -10, t1y: -18, t2x: -14, t2y: -38, t3x: -4, t3y: -52 }),
+  land: pose({ rx: -20, ry: -17, cx: 15, cy: -15, cr: 15, hx: 31, hy: -28, rnx: -28, rfx: -20, fnx: 27, ffx: 19, t1x: -14, t1y: -12, t2x: -26, t2y: -26, t3x: -30, t3y: -40 }),
   leap: pose({ rx: -22, ry: -27, cx: 17, cy: -33, hx: 34, hy: -52, rnx: -38, rny: -10, rfx: -33, rfy: -14, fnx: 36, fny: -16, ffx: 31, ffy: -20 }),
 };
 

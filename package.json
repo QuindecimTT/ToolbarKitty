@@ -1,7 +1,7 @@
 {
   "name": "toolbar-kitty",
   "productName": "Toolbar Kitty",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A little cat who lives on your Windows taskbar.",
   "author": "QuindecimTT",
   "private": true,

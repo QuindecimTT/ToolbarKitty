@@ -51,9 +51,9 @@ try {
   if (win) { // the real Windows mouse: hover, press, carry upwards, hold still, let go
     const X = Math.round(place.a.x + grabAt[0]), Y = Math.round(place.a.y + place.a.height - 480 + grabAt[1]);
     dragging = promisify(execFile)('powershell', ['-NoProfile', '-Command', `Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,System.IntPtr e);'
-      [void][W.M]::SetCursorPos(${X},${Y}); Start-Sleep -Milliseconds 700; [W.M]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 200
+      [void][W.M]::SetCursorPos(${X},${Y}); Start-Sleep -Milliseconds 700; Add-Type -AssemblyName System.Windows.Forms; Write-Output "moved to $([System.Windows.Forms.Cursor]::Position)"; [W.M]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 200
       1..16 | % { [void][W.M]::SetCursorPos(${X} + 8*$_, ${Y} - 28*$_); [W.M]::mouse_event(1,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 4000; [W.M]::mouse_event(4,0,0,0,[IntPtr]::Zero)`]);
-    try { await until("S.name==='held' && cat.y < -350", 12000); } catch (e) { console.log('mouse log', await cat.evaluate("mouseLog.join(' | ')")); throw e; } await wait(500);
+    try { await until("S.name==='held' && cat.y < -350", 12000); } catch (e) { console.log('main sees', JSON.stringify(await app.evaluate(({ screen }) => screen.getCursorScreenPoint()))); console.log('powershell', JSON.stringify(await Promise.race([dragging.catch((x) => String(x)), wait(20000).then(() => 'still running')]))); console.log('mouse log', await cat.evaluate("mouseLog.join(' | ')")); throw e; } await wait(500);
   } else {
     await point(...grabAt); await wait(100); await fire('pointerdown', ...grabAt, 1); await fire('pointermove', grabAt[0] + 12, grabAt[1] - 8, 1);
     for (let i = 0; i < 16; i++) { await point(grabAt[0] + 10 * i, 380 - 32 * i); await wait(40); } await wait(400);

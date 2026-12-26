@@ -219,7 +219,8 @@ function render(dt, m) {
   drawCat(c, cat.p, { eye: cat.eye, happy: cat.happy, mouth: cat.mouth, lx: cat.lx, ly: cat.ly, pupil: cat.pupil, blush: cat.blush, earFlick: cat.ear * Math.sin(cat.ear * 9), tailFront: n === 'sleep' || n === 'loaf', armOver: arm, wink, gift: cat.gift }, cfg.coat);
   el.style.transform = `translate(${cat.x - 120 * k}px,${world.floor + (cat.y - 174.5) * k}px)`; el.style.zIndex = cat.inBed ? 2 : 4;
   const b = $('bubble'); if (now > bubbleOff) b.classList.remove('on'); else { const h = headPos(), w = b.offsetWidth; b.style.transform = `translate(${clamp(h.x - w / 2, 6, world.w - w - 6)}px,${h.y - 36 * k - b.offsetHeight - 6}px)`; }
-  const y = $('yarn'); y.hidden = !yarn.on; if (yarn.on) y.style.transform = `translate(${yarn.x - 13}px,${world.floor + yarn.y - 25}px) rotate(${yarn.r}rad)`, y.style.transformOrigin = '13px 13px';
+  // toggleAttribute because an SVG element has no .hidden property to set
+  const y = $('yarn'); y.toggleAttribute('hidden', !yarn.on); if (yarn.on) { y.style.transformOrigin = '13px 13px'; y.style.transform = `translate(${yarn.x - 13}px,${world.floor + yarn.y - 12 * k - 13}px) rotate(${yarn.r}rad) scale(${k})`; }
 }
 
 /* ---------- the quick menu ---------- */

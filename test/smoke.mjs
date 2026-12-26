@@ -52,7 +52,17 @@ try {
     console.log(side, JSON.stringify(r)); assert.equal(r.bad, 0); assert.ok(r.did.length > 8); }
 
   await send({ bedtime: true, bedFrom: '00:00', bedTo: '23:59' }); await cat.evaluate("awakeUntil=0;state.hunger=0;state.energy=60;goToBed()"); await until("S.name==='sleep'", 60000);
-  await set.evaluate("kitty.send('do','hide')"); await wait(400);
+  const settingsShown = (on) => app.evaluate(({ BrowserWindow }, v) => { const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('settings')); v ? w.restore() : w.minimize(); }, on);
+  await wait(2500); await settingsShown(false); await wait(1500); desktop('shown');
+  await cat.evaluate("kitty.send('do','hide')"); await wait(1000);
+  if (win) { // on the real desktop, he, his bed and his bowl are the only things the layer may draw
+    desktop('hidden');
+    const d = await app.evaluate(({ nativeImage, screen }, [a, b]) => { const A = nativeImage.createFromPath(a), B = nativeImage.createFromPath(b), { width, height } = A.getSize(), p = A.toBitmap(), q = B.toBitmap(), k = screen.getPrimaryDisplay().scaleFactor, wa = screen.getPrimaryDisplay().workArea, bottom = Math.round((wa.y + wa.height) * k); let home = 0, elsewhere = 0, lowest = 0;
+      for (let y = Math.max(0, bottom - 480 * k); y < bottom; y++) for (let x = 0; x < width; x++) { const i = (Math.floor(y) * width + x) * 4; if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 30) { if (x > width - 270 * k && y > bottom - 170 * k) { home++; lowest = y; } else elsewhere++; } }
+      return { home, elsewhere, gap: bottom - 1 - Math.floor(lowest), width, height }; }, [path.join(out, 'shown.png'), path.join(out, 'hidden.png')]);
+    console.log('on the taskbar', JSON.stringify(d)); assert.ok(d.home > 3000, 'he is visible'); assert.ok(d.elsewhere < 400, 'the rest is see-through'); assert.ok(d.gap <= 2, 'nothing floats');
+  }
+  await settingsShown(true);
   const vis = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).isVisible()); assert.equal(await vis(), false);
   if (win) { const f = await app.evaluate(({ screen }, dir) => { const m = process.mainModule.require(dir); return { on: m.supported(), full: m.fullscreenOn(screen.getPrimaryDisplay(), screen) }; }, './fullscreen'); console.log('fullscreen', JSON.stringify(f)); assert.ok(f.on); assert.equal(f.full, false); }
   await set.evaluate("tab='app';draw()"); await set.click('#check'); await wait(exe ? 8000 : 600); console.log('update:', await set.textContent('#up p')); await set.screenshot({ path: path.join(out, 'update.png') });

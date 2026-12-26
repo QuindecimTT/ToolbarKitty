@@ -61,7 +61,7 @@ try {
   }
   const up = await cat.evaluate('({ n: S.name, y: cat.y })'), big = await bounds(); console.log('held', JSON.stringify(up), big.height); assert.equal(up.n, 'held'); assert.ok(up.y < -350, 'above the old strip'); assert.ok(big.height > small.height); desktop('held-desktop');
   await cat.screenshot({ path: path.join(out, 'held.png'), omitBackground: true }); if (win) await dragging; else await fire('pointerup', 0, 0, 0); await wait(160); await cat.screenshot({ path: path.join(out, 'fall.png'), omitBackground: true });
-  await until("S.name==='land'||S.name==='sit'", 5000); await wait(500); assert.equal(await cat.evaluate('cat.y'), 0, 'he lands on the taskbar'); assert.deepEqual(await bounds(), small, 'the window shrinks back');
+  await until("S.name==='land'||S.name==='sit'", 5000); await wait(500); assert.equal(await cat.evaluate('cat.y'), 0, 'he lands on the taskbar'); assert.deepEqual(await bounds(), small, 'the window shrinks back'); desktop('dropped');
   await cat.evaluate("cat.y=-300;cat.x=bedX()+10;set('fall',{vx:0,vy:0})"); await until("S.name==='sleep'&&cat.inBed", 8000);
   await app.evaluate(({ screen }) => { screen.getCursorScreenPoint = globalThis.realPoint; });
   await send({ look: 'flat' }); assert.equal(await cat.evaluate('solid()'), false); await wait(200);
@@ -94,14 +94,15 @@ try {
 
   await send({ bedtime: true, bedFrom: '00:00', bedTo: '23:59' }); await cat.evaluate("awakeUntil=0;state.hunger=0;state.energy=60;goToBed()"); await until("S.name==='sleep'", 60000);
   const settingsShown = (on) => app.evaluate(({ BrowserWindow }, v) => { const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('settings')); v ? w.restore() : w.minimize(); }, on);
-  await wait(2500); await settingsShown(false); await wait(1500); desktop('shown');
+  await wait(2500); await settingsShown(false); await wait(1500); console.log('before', JSON.stringify(await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('overlay')); return { shown: w.isVisible(), b: w.getBounds() }; })), await cat.evaluate("JSON.stringify({ n: S.name, x: cat.x, y: cat.y, hidden: world.hidden, w: world.w, floor: world.floor, op: $('stage').style.opacity, mouse, coat: cfg.coat })")); desktop('shown');
   await cat.evaluate("kitty.send('do','hide')"); await wait(1000);
   if (win) { // on the real desktop, he, his bed and his bowl are the only things the layer may draw
     desktop('hidden');
     const d = await app.evaluate(({ nativeImage, screen }, [a, b]) => { const A = nativeImage.createFromPath(a), B = nativeImage.createFromPath(b), { width, height } = A.getSize(), p = A.toBitmap(), q = B.toBitmap(), k = screen.getPrimaryDisplay().scaleFactor, wa = screen.getPrimaryDisplay().workArea, bottom = Math.round((wa.y + wa.height) * k); let home = 0, elsewhere = 0, lowest = 0;
       for (let y = Math.max(0, bottom - 480 * k); y < bottom; y++) for (let x = 0; x < width; x++) { const i = (Math.floor(y) * width + x) * 4; if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 30) { if (x > width - 270 * k && y > bottom - 170 * k) { home++; lowest = y; } else elsewhere++; } }
       return { home, elsewhere, gap: bottom - 1 - Math.floor(lowest), width, height }; }, [path.join(out, 'shown.png'), path.join(out, 'hidden.png')]);
-    console.log('on the taskbar', JSON.stringify(d)); assert.ok(d.home > 3000, 'he is visible'); assert.ok(d.elsewhere < 400, 'the rest is see-through'); assert.ok(d.gap <= 2, 'nothing floats');
+    console.log('on the taskbar', JSON.stringify(d));
+    if (d.home <= 3000) for (const n of ['desktop', 'held-desktop', 'dropped', 'custom', 'shown']) console.log('orange in', n, JSON.stringify(await app.evaluate(({ nativeImage }, f) => { const i = nativeImage.createFromPath(f), { width } = i.getSize(), p = i.toBitmap(); let c = 0, x0 = 9999, x1 = 0, y0 = 9999, y1 = 0; for (let k = 0; k < p.length; k += 4) { const b = p[k], g = p[k + 1], r = p[k + 2]; if (r > 200 && g > 110 && g < 175 && b < 95) { c++; const q = k / 4, x = q % width, y = (q - x) / width; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } return { c, x0, x1, y0, y1 }; }, path.join(out, n + '.png')))); assert.ok(d.home > 3000, 'he is visible'); assert.ok(d.elsewhere < 400, 'the rest is see-through'); assert.ok(d.gap <= 2, 'nothing floats');
   }
   await settingsShown(true);
   const vis = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay')).isVisible()); assert.equal(await vis(), false);
